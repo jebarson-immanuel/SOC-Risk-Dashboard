@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>SOC · Risk Intelligence Platform</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Barlow+Condensed:wght@400;600;700;800&family=Barlow:wght@300;400;500&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg0:#04070b;--bg1:#080e17;--bg2:#0c1420;--bg3:#101a28;
+  --line:rgba(255,255,255,.055);--line2:rgba(255,255,255,.095);
+  --crit:#ff2d55;--crit-bg:#1a0810;--crit-gl:rgba(255,45,85,.16);
+  --high:#ff8c00;--high-bg:#170d00;--high-gl:rgba(255,140,0,.14);
+  --med:#ffd60a;--med-bg:rgba(255,214,10,.04);--med-gl:rgba(255,214,10,.11);
+  --low:#30d158;--low-bg:#001608;--low-gl:rgba(48,209,88,.11);
+  --ac:#0a84ff;--ac2:#5e5ce6;--ac3:#bf5af2;--teal:#32ade6;
+  --text:#e4eaf3;--text2:#7d8ea3;--text3:#3d4f63;
+  --mono:'Space Mono',monospace;--cond:'Barlow Condensed',sans-serif;--body:'Barlow',sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg0);color:var(--text);font-family:var(--body);overflow-x:hidden;min-height:100vh}
+body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;background-image:linear-gradient(rgba(255,255,255,.016) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.016) 1px,transparent 1px);background-size:56px 56px}
+body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:9998;background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,0,0,.03) 3px,rgba(0,0,0,.03) 4px)}
+
+/* ── TOPBAR ── */
+.topbar{position:sticky;top:0;z-index:200;display:flex;align-items:center;justify-content:space-between;padding:.7rem 1.8rem;background:rgba(4,7,11,.93);border-bottom:1px solid var(--line2);backdrop-filter:blur(18px)}
+.brand{display:flex;align-items:center;gap:.85rem}
+.hex{width:32px;height:36px;background:linear-gradient(150deg,var(--crit),var(--ac));clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);animation:hpulse 4s ease-in-out infinite;flex-shrink:0}
+@keyframes hpulse{0%,100%{filter:brightness(1) drop-shadow(0 0 3px rgba(255,45,85,.4))}50%{filter:brightness(1.35) drop-shadow(0 0 10px rgba(255,45,85,.65))}}
+.bname{font-family:var(--cond);font-size:1.25rem;font-weight:800;letter-spacing:.1em}
+.bsub{font-family:var(--mono);font-size:.48rem;color:var(--text3);letter-spacing:.17em;margin-top:2px}
+.tr{display:flex;align-items:center;gap:1.25rem}
+.lpill{display:flex;align-items:center;gap:.35rem;font-family:var(--mono);font-size:.56rem;color:var(--low);letter-spacing:.09em;padding:.25rem .6rem;border:1px solid rgba(48,209,88,.28);border-radius:20px;background:rgba(48,209,88,.05)}
+.ldot{width:5px;height:5px;border-radius:50%;background:var(--low);animation:blink 1.4s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.1}}
+.si{font-family:var(--mono);font-size:.53rem;color:var(--text3);line-height:1.7;text-align:right}
+.si span{color:var(--teal)}
+.acts{display:flex;gap:.35rem}
+.btn{font-family:var(--mono);font-size:.56rem;letter-spacing:.07em;padding:.3rem .7rem;border-radius:3px;border:1px solid var(--line2);background:var(--bg3);color:var(--text2);cursor:pointer;transition:all .13s}
+.btn:hover{border-color:var(--ac);color:var(--ac)}
+.btn.p{border-color:var(--ac);background:rgba(10,132,255,.09);color:var(--ac)}
+
+/* ── SHELL ── */
+.shell{position:relative;z-index:1;padding:1.3rem 1.8rem;max-width:1680px;margin:0 auto}
+
+/* ── FORMULA BANNER ── */
+.fbanner{display:flex;align-items:center;gap:.9rem;padding:.6rem 1.1rem;margin-bottom:1.3rem;background:var(--bg2);border:1px solid var(--line2);border-left:3px solid var(--ac2);border-radius:6px;overflow-x:auto;white-space:nowrap}
+.flbl{font-family:var(--mono);font-size:.52rem;color:var(--ac2);letter-spacing:.12em;text-transform:uppercase;flex-shrink:0}
+.feq{font-family:var(--mono);font-size:.67rem;color:var(--text2)}
+.feq .ek{color:var(--text);font-weight:700}
+.feq .es{color:var(--text3)}
+.fcs{display:flex;gap:.35rem;margin-left:auto;flex-shrink:0}
+.fc{font-family:var(--mono);font-size:.5rem;letter-spacing:.06em;padding:.16rem .4rem;border-radius:3px}
+.fs{background:rgba(94,92,230,.1);color:var(--ac2);border:1px solid rgba(94,92,230,.25)}
+.ff{background:rgba(255,140,0,.08);color:var(--high);border:1px solid rgba(255,140,0,.25)}
+.fr{background:rgba(50,173,230,.08);color:var(--teal);border:1px solid rgba(50,173,230,.25)}
+.fc_c{background:rgba(191,90,242,.08);color:var(--ac3);border:1px solid rgba(191,90,242,.25)}
+.fm{background:rgba(48,209,88,.08);color:var(--low);border:1px solid rgba(48,209,88,.25)}
+
+/* ── KPI ROW ── */
+.krow{display:grid;grid-template-columns:repeat(5,1fr);gap:.9rem;margin-bottom:1.3rem}
+.kpi{background:var(--bg1);border:1px solid var(--line);border-radius:7px;padding:.95rem 1.1rem;position:relative;overflow:hidden;transition:transform .15s,border-color .18s;cursor:default}
+.kpi:hover{transform:translateY(-2px)}
+.kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--kc,var(--ac))}
+.kpi::after{content:'';position:absolute;bottom:0;right:0;width:65px;height:65px;border-radius:50%;background:radial-gradient(circle,var(--kg,rgba(10,132,255,.1)) 0%,transparent 70%)}
+.kt{--kc:var(--teal);--kg:rgba(50,173,230,.1)}.kc{--kc:var(--crit);--kg:var(--crit-gl)}.kh{--kc:var(--high);--kg:var(--high-gl)}.km{--kc:var(--med);--kg:var(--med-gl)}.kl{--kc:var(--low);--kg:var(--low-gl)}
+.klbl{font-family:var(--mono);font-size:.5rem;letter-spacing:.13em;color:var(--text3);text-transform:uppercase;margin-bottom:.4rem}
+.kval{font-family:var(--cond);font-size:2.4rem;font-weight:800;line-height:1;color:var(--kc,var(--text))}
+.ksub{font-family:var(--mono);font-size:.5rem;color:var(--text3);margin-top:.32rem}
+
+/* ── GRID ── */
+.cgrid{display:grid;grid-template-columns:1fr 360px;gap:.9rem}
+.s2{grid-column:1/-1}
+
+/* ── PANEL ── */
+.panel{background:var(--bg1);border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.phdr{display:flex;align-items:center;justify-content:space-between;padding:.75rem 1.1rem;border-bottom:1px solid var(--line);background:rgba(255,255,255,.01)}
+.ptit{font-family:var(--cond);font-size:.75rem;font-weight:700;letter-spacing:.14em;color:var(--text2);text-transform:uppercase;display:flex;align-items:center;gap:.4rem}
+.ptit::before{content:'//';color:var(--text3);font-weight:400}
+
+/* ── TOOLBAR ── */
+.tb{display:flex;align-items:center;gap:.5rem;padding:.65rem 1.1rem;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.fg{display:flex;gap:.28rem}
+.flt{font-family:var(--mono);font-size:.54rem;letter-spacing:.07em;padding:.26rem .55rem;border-radius:3px;cursor:pointer;border:1px solid var(--line2);background:transparent;color:var(--text3);transition:all .11s}
+.flt:hover{color:var(--text);border-color:var(--text3)}
+.fa{color:var(--teal)!important;border-color:var(--teal)!important;background:rgba(50,173,230,.06)!important}
+.fc2{color:var(--crit)!important;border-color:var(--crit)!important;background:var(--crit-bg)!important}
+.fh{color:var(--high)!important;border-color:var(--high)!important;background:var(--high-bg)!important}
+.fme{color:var(--med)!important;border-color:var(--med)!important;background:rgba(255,214,10,.05)!important}
+.fl{color:var(--low)!important;border-color:var(--low)!important;background:var(--low-bg)!important}
+.sb{margin-left:auto;position:relative}
+.sb input{background:var(--bg2);border:1px solid var(--line2);border-radius:3px;padding:.26rem .6rem .26rem 1.6rem;font-family:var(--mono);font-size:.6rem;color:var(--text);width:185px;outline:none;transition:border-color .13s}
+.sb input::placeholder{color:var(--text3)}.sb input:focus{border-color:var(--ac)}
+.sb::before{content:'⌕';position:absolute;left:.48rem;top:50%;transform:translateY(-50%);color:var(--text3);font-size:.88rem;pointer-events:none}
+.ss{background:var(--bg2);border:1px solid var(--line2);border-radius:3px;padding:.26rem .5rem;font-family:var(--mono);font-size:.56rem;color:var(--text2);outline:none;cursor:pointer}
+
+/* ── TABLE ── */
+.ept{width:100%;border-collapse:collapse}
+.ept thead th{font-family:var(--mono);font-size:.5rem;letter-spacing:.1em;color:var(--text3);text-transform:uppercase;padding:.55rem .9rem;text-align:left;background:var(--bg2);border-bottom:1px solid var(--line2);cursor:pointer;user-select:none;white-space:nowrap}
+.ept thead th:hover{color:var(--teal)}
+.ept tbody tr{border-bottom:1px solid var(--line);cursor:pointer;transition:background .09s}
+.ept tbody tr:last-child{border-bottom:none}
+.ept tbody tr:hover{background:rgba(255,255,255,.02)}
+.ept td{padding:.62rem .9rem;vertical-align:middle}
+.rn{font-family:var(--mono);font-size:.56rem;color:var(--text3)}
+.en{font-family:var(--mono);font-size:.67rem;color:var(--text);font-weight:700}
+.esub{font-family:var(--mono);font-size:.5rem;color:var(--text3);margin-top:2px}
+.tbdg{display:inline-flex;align-items:center;gap:.26rem;font-family:var(--cond);font-size:.68rem;font-weight:700;letter-spacing:.09em;padding:.16rem .46rem;border-radius:3px;white-space:nowrap}
+.tC{color:var(--crit);background:var(--crit-bg);border:1px solid rgba(255,45,85,.32)}
+.tH{color:var(--high);background:var(--high-bg);border:1px solid rgba(255,140,0,.32)}
+.tM{color:var(--med);background:rgba(255,214,10,.06);border:1px solid rgba(255,214,10,.28)}
+.tL{color:var(--low);background:var(--low-bg);border:1px solid rgba(48,209,88,.28)}
+.tdot{width:4px;height:4px;border-radius:50%;animation:blink 1.7s ease-in-out infinite}
+.tC .tdot{background:var(--crit)}.tH .tdot{background:var(--high)}.tM .tdot{background:var(--med)}.tL .tdot{background:var(--low)}
+.sw{display:flex;align-items:center;gap:.5rem;min-width:100px}
+.sn{font-family:var(--cond);font-size:.9rem;font-weight:700;min-width:36px;text-align:right}
+.str{flex:1;height:3px;background:var(--line2);border-radius:2px;overflow:hidden}
+.sf{height:100%;border-radius:2px;transition:width .6s cubic-bezier(.4,0,.2,1)}
+.sfC{background:linear-gradient(90deg,var(--crit),#ff6875)}
+.sfH{background:linear-gradient(90deg,var(--high),#ffb340)}
+.sfM{background:linear-gradient(90deg,var(--med),#ffe55a)}
+.sfL{background:linear-gradient(90deg,var(--low),#56e07a)}
+.cpls{display:flex;gap:.2rem;flex-wrap:wrap}
+.cpl{font-family:var(--mono);font-size:.45rem;padding:.09rem .26rem;border-radius:2px;background:rgba(191,90,242,.09);color:var(--ac3);border:1px solid rgba(191,90,242,.2)}
+.mpls{display:flex;gap:.2rem;flex-wrap:wrap}
+.mpl{font-family:var(--mono);font-size:.45rem;padding:.09rem .26rem;border-radius:2px;background:rgba(10,132,255,.07);color:var(--ac);border:1px solid rgba(10,132,255,.2)}
+.ab{font-family:var(--mono);font-size:.54rem;letter-spacing:.05em;padding:.23rem .56rem;border-radius:3px;border:1px solid var(--line2);background:transparent;color:var(--text2);cursor:pointer;transition:all .11s;white-space:nowrap}
+.ab:hover{border-color:var(--ac);color:var(--ac)}
+.sr td{text-align:center;padding:3.2rem 1rem;font-family:var(--mono);font-size:.62rem;color:var(--text3)}
+.ldr{display:inline-block;width:13px;height:13px;border:2px solid var(--line2);border-top-color:var(--ac);border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle;margin-right:.5rem}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── CHART SIDEBAR ── */
+.ccol{display:flex;flex-direction:column;gap:.9rem}
+.cpn{background:var(--bg1);border:1px solid var(--line);border-radius:7px}
+.cph{display:flex;align-items:center;padding:.65rem .9rem;border-bottom:1px solid var(--line)}
+.cpt{font-family:var(--mono);font-size:.56rem;letter-spacing:.11em;color:var(--text3);text-transform:uppercase}
+.cpb{padding:.85rem}
+.cpb canvas{max-height:150px}
+.cr{display:flex;align-items:center;gap:.5rem;padding:.27rem 0;border-bottom:1px solid var(--line)}
+.cr:last-child{border-bottom:none}
+.cf{font-family:var(--mono);font-size:.56rem;color:var(--text2);width:82px;flex-shrink:0}
+.ct{flex:1;height:4px;background:var(--line2);border-radius:2px;overflow:hidden}
+.cv_{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--ac3),var(--ac))}
+.cv{font-family:var(--mono);font-size:.54rem;color:var(--text2);min-width:26px;text-align:right}
+.mr{display:flex;align-items:center;gap:.5rem;padding:.26rem 0;border-bottom:1px solid var(--line)}
+.mr:last-child{border-bottom:none}
+.mn{font-family:var(--body);font-size:.6rem;color:var(--text2);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mw{font-family:var(--mono);font-size:.5rem;padding:.09rem .28rem;border-radius:2px;background:rgba(10,132,255,.07);color:var(--ac)}
+.mc{font-family:var(--mono);font-size:.58rem;color:var(--text3);min-width:16px;text-align:right}
+
+/* ── TIMELINE ── */
+.tstrip{background:var(--bg1);border:1px solid var(--line);border-radius:7px;padding:.85rem 1.1rem}
+.tshdr{font-family:var(--mono);font-size:.52rem;letter-spacing:.11em;color:var(--text3);text-transform:uppercase;margin-bottom:.7rem}
+.ttrk{position:relative;height:42px;overflow:hidden}
+.tax{position:absolute;bottom:0;left:0;right:0;height:1px;background:var(--line2)}
+.tevt{position:absolute;bottom:3px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;transition:transform .14s}
+.tevt:hover{transform:translateY(-3px)}
+.td_{border-radius:50%;transition:transform .14s,box-shadow .14s}
+.tevt:hover .td_{transform:scale(1.55)}
+.tln{width:1px;height:13px;background:var(--line2);flex-shrink:0}
+
+/* ── TOAST ── */
+#toast{position:fixed;bottom:1.3rem;right:1.3rem;z-index:9997;font-family:var(--mono);font-size:.6rem;padding:.6rem .95rem;border-radius:3px;background:var(--crit-bg);border:1px solid var(--crit);color:var(--crit);opacity:0;transform:translateY(5px);transition:all .22s;pointer-events:none}
+#toast.show{opacity:1;transform:none}
+
+/* ── OVERLAY ── */
+.ov{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.8);backdrop-filter:blur(8px);display:none;align-items:flex-start;justify-content:center;padding:1.8rem 1.4rem;overflow-y:auto}
+.ov.open{display:flex}
+.modal{background:var(--bg1);border:1px solid var(--line2);border-radius:10px;width:100%;max-width:940px;animation:min .2s cubic-bezier(.4,0,.2,1)}
+@keyframes min{from{opacity:0;transform:translateY(18px) scale(.97)}to{opacity:1;transform:none}}
+.mhdr{display:flex;align-items:flex-start;justify-content:space-between;padding:1.3rem 1.6rem 1rem;border-bottom:1px solid var(--line2);background:rgba(255,255,255,.015);border-radius:10px 10px 0 0;position:sticky;top:0;z-index:2}
+.mid{font-family:var(--mono);font-size:.53rem;color:var(--text3);letter-spacing:.11em;margin-bottom:.32rem}
+.mep{font-family:var(--cond);font-size:1.38rem;font-weight:800;letter-spacing:.04em;margin-bottom:.26rem}
+.mmt{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap}
+.mcl{background:var(--bg2);border:1px solid var(--line2);width:28px;height:28px;border-radius:3px;cursor:pointer;color:var(--text3);font-size:.9rem;display:flex;align-items:center;justify-content:center;transition:all .11s;flex-shrink:0}
+.mcl:hover{border-color:var(--crit);color:var(--crit)}
+.mbody{padding:1.3rem 1.6rem}
+.mg{display:grid;grid-template-columns:1fr 1fr;gap:.8rem;margin-bottom:.8rem}
+.mg3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.8rem;margin-bottom:.8rem}
+.ic{background:var(--bg2);border:1px solid var(--line);border-radius:7px;padding:.85rem .95rem}
+.ic.full{grid-column:1/-1}
+.ich{font-family:var(--mono);font-size:.53rem;letter-spacing:.12em;color:var(--ac);text-transform:uppercase;margin-bottom:.65rem;display:flex;align-items:center;gap:.32rem}
+.ich::before{content:'▸';opacity:.55}
+.ir{display:flex;justify-content:space-between;align-items:flex-start;padding:.25rem 0;border-bottom:1px solid var(--line);gap:.6rem}
+.ir:last-child{border-bottom:none}
+.ik{font-family:var(--mono);font-size:.56rem;color:var(--text3);white-space:nowrap;flex-shrink:0}
+.iv{font-family:var(--mono);font-size:.58rem;color:var(--text);text-align:right;word-break:break-all}
+.iv.hi{color:var(--teal)}.iv.cr{color:var(--crit)}.iv.wa{color:var(--high)}.iv.me{color:var(--med)}.iv.ok{color:var(--low)}
+.rlst{display:flex;flex-direction:column;gap:.28rem;margin-top:.3rem}
+.ri{display:grid;grid-template-columns:auto auto 1fr auto auto;gap:.42rem;align-items:center;font-family:var(--mono);font-size:.56rem;padding:.32rem .52rem;border-radius:3px;background:rgba(255,255,255,.02);border:1px solid var(--line);transition:background .09s}
+.ri:hover{background:rgba(255,255,255,.038)}
+.rlv{font-size:.54rem;font-weight:700;padding:.1rem .28rem;border-radius:2px}
+.rid{color:var(--text3)}.rds{color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rcn{color:var(--text3);white-space:nowrap}.rsc{color:var(--teal);white-space:nowrap}
+.fgrd{display:grid;grid-template-columns:repeat(4,1fr);gap:.55rem;margin-top:.45rem}
+.fcd{background:var(--bg0);border:1px solid var(--line);border-radius:3px;padding:.65rem;text-align:center}
+.flb{font-family:var(--mono);font-size:.5rem;color:var(--text3);letter-spacing:.09em;margin-bottom:.32rem;text-transform:uppercase}
+.fv{font-family:var(--cond);font-size:1.45rem;font-weight:800}
+.fv.sv{color:var(--ac2)}.fv.fr{color:var(--high)}.fv.rc{color:var(--teal)}.fv.cp{color:var(--ac3)}
+.fd{font-family:var(--mono);font-size:.46rem;color:var(--text3);margin-top:.18rem}
+
+/* ── GEO CARD ── */
+.geo-grid{display:grid;grid-template-columns:1fr 1fr;gap:.28rem;margin-top:.3rem}
+.geo-flag{font-size:1.4rem;line-height:1}
+.map-box{background:var(--bg0);border:1px solid var(--line);border-radius:4px;padding:.6rem;margin-top:.5rem;display:flex;flex-direction:column;gap:.25rem;align-items:center}
+.map-coords{font-family:var(--mono);font-size:.62rem;color:var(--teal)}
+.map-city{font-family:var(--mono);font-size:.55rem;color:var(--text3)}
+.risk-badge{display:inline-flex;align-items:center;gap:.3rem;font-family:var(--mono);font-size:.55rem;padding:.18rem .45rem;border-radius:3px}
+.rb-low{color:var(--low);background:var(--low-bg);border:1px solid rgba(48,209,88,.3)}
+.rb-med{color:var(--med);background:rgba(255,214,10,.07);border:1px solid rgba(255,214,10,.3)}
+.rb-high{color:var(--high);background:var(--high-bg);border:1px solid rgba(255,140,0,.3)}
+
+/* ── SCORE DECOMP ── */
+.decomp-bar{margin-top:.5rem}
+.db-row{display:flex;align-items:center;gap:.5rem;margin-bottom:.35rem}
+.db-lbl{font-family:var(--mono);font-size:.56rem;color:var(--text3);width:90px;flex-shrink:0}
+.db-trk{flex:1;height:5px;background:var(--line2);border-radius:3px;overflow:hidden}
+.db-fill{height:100%;border-radius:3px}
+.db-val{font-family:var(--mono);font-size:.56rem;min-width:36px;text-align:right}
+
+@media(max-width:1200px){.cgrid{grid-template-columns:1fr}.ccol{display:grid;grid-template-columns:1fr 1fr;flex-direction:unset}}
+@media(max-width:800px){.krow{grid-template-columns:repeat(3,1fr)}.ccol{grid-template-columns:1fr}.mg,.mg3{grid-template-columns:1fr}.fgrd{grid-template-columns:repeat(2,1fr)}.shell{padding:1rem}.topbar{padding:.65rem 1rem}.fbanner{display:none}}
+@media(max-width:520px){.krow{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="hex"></div>
+    <div><div class="bname">SOC RISK INTEL</div><div class="bsub">Wazuh · Threat Index Engine v3</div></div>
+  </div>
+  <div class="tr">
+    <div class="lpill"><span class="ldot"></span>LIVE</div>
+    <div class="si">SYNC <span id="ts">—</span><br>NEXT <span id="tnx">60s</span></div>
+    <div class="acts">
+      <button class="btn" onclick="fetchData()">↻ REFRESH</button>
+      <button class="btn p" onclick="exportJSON()">⬇ EXPORT</button>
+    </div>
+  </div>
+</header>
+
+<div class="shell">
+  <div class="fbanner">
+    <span class="flbl">Threat Index Formula</span>
+    <span class="feq"><span class="ek">T(E)</span><span class="es"> = Σ[</span><span class="ek">S</span><span class="es">(l)×</span><span class="ek">C</span><span class="es">(g)×e<sup>-λt</sup>]</span><span class="es"> + Compliance(log) + MITRE</span></span>
+    <div class="fcs">
+      <span class="fc fs">S: sev weight</span>
+      <span class="fc ff">C: cat mult</span>
+      <span class="fc fr">e⁻λt: recency</span>
+      <span class="fc fc_c">+Compliance</span>
+      <span class="fc fm">+MITRE</span>
+    </div>
+  </div>
+
+  <div class="krow">
+    <div class="kpi kt"><div class="klbl">Endpoints</div><div class="kval" id="k0">—</div><div class="ksub">monitored</div></div>
+    <div class="kpi kc"><div class="klbl">Critical</div><div class="kval" id="k1">—</div><div class="ksub">score &gt;120</div></div>
+    <div class="kpi kh"><div class="klbl">High</div><div class="kval" id="k2">—</div><div class="ksub">61–120</div></div>
+    <div class="kpi km"><div class="klbl">Medium</div><div class="kval" id="k3">—</div><div class="ksub">25–60</div></div>
+    <div class="kpi kl"><div class="klbl">Low</div><div class="kval" id="k4">—</div><div class="ksub">0–25</div></div>
+  </div>
+
+  <div class="cgrid">
+    <div class="panel">
+      <div class="phdr"><span class="ptit">Endpoint Priority Queue</span><span id="epc" style="font-family:var(--mono);font-size:.53rem;color:var(--text3)">—</span></div>
+      <div class="tb">
+        <div class="fg">
+          <button class="flt fa" data-t="ALL" onclick="sf(this)">ALL</button>
+          <button class="flt" data-t="CRITICAL" onclick="sf(this)">CRITICAL</button>
+          <button class="flt" data-t="HIGH" onclick="sf(this)">HIGH</button>
+          <button class="flt" data-t="MEDIUM" onclick="sf(this)">MEDIUM</button>
+          <button class="flt" data-t="LOW" onclick="sf(this)">LOW</button>
+        </div>
+        <select class="ss" onchange="sortF=this.value;render()">
+          <option value="score">Sort: Score ↓</option>
+          <option value="alert_count">Sort: Alerts ↓</option>
+          <option value="endpoint">Sort: Name A-Z</option>
+          <option value="base">Sort: Base ↓</option>
+        </select>
+        <div class="sb"><input type="text" id="srch" placeholder="search endpoint…" oninput="render()"/></div>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="ept">
+          <thead><tr>
+            <th>#</th><th>Endpoint · Service</th><th onclick="sortF='score';render()">Threat Score ↕</th>
+            <th>Tier</th><th onclick="sortF='alert_count';render()">Alerts ↕</th>
+            <th>Base / Comp / MITRE</th><th>Compliance</th><th>Inspect</th>
+          </tr></thead>
+          <tbody id="eptb"><tr class="sr"><td colspan="8"><span class="ldr"></span>Loading risk_scores.json…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="ccol">
+      <div class="cpn"><div class="cph"><span class="cpt">// Tier Distribution</span></div><div class="cpb"><canvas id="dnut"></canvas></div></div>
+      <div class="cpn"><div class="cph"><span class="cpt">// Threat Scores</span></div><div class="cpb"><canvas id="bch"></canvas></div></div>
+      <div class="cpn"><div class="cph"><span class="cpt">// Compliance Impact</span></div><div class="cpb" id="cmat">Loading…</div></div>
+      <div class="cpn"><div class="cph"><span class="cpt">// MITRE ATT&CK</span></div><div class="cpb" id="mlit">Loading…</div></div>
+    </div>
+
+    <div class="tstrip s2" id="tstrip" style="display:none">
+      <div class="tshdr">// Endpoint Alert Activity — hover dots to inspect</div>
+      <div class="ttrk" id="ttrk"><div class="tax"></div></div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<div class="ov" id="ov" onclick="clov(event)">
+  <div class="modal">
+    <div class="mhdr">
+      <div>
+        <div class="mid" id="mid">ENDPOINT DETAIL</div>
+        <div class="mep" id="mep">—</div>
+        <div class="mmt" id="mmt"></div>
+      </div>
+      <button class="mcl" onclick="closeModal()">✕</button>
+    </div>
+    <div class="mbody" id="mbody"></div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════
+//  FAKE GEO DATABASE (per endpoint name)
+// ═══════════════════════════════════════
+const FAKE_GEO = {
+  "db-server-01":       {ip:"192.168.10.25",  country:"India",        cc:"IN",flag:"🇮🇳",city:"Chennai",    region:"Tamil Nadu",  lat:"13.0827",lon:"80.2707",  isp:"SRM Institute Network",  asn:"AS45916",risk:"high"},
+  "linux-web-server":   {ip:"192.168.10.42",  country:"India",        cc:"IN",flag:"🇮🇳",city:"Bengaluru",  region:"Karnataka",   lat:"12.9716",lon:"77.5946",  isp:"SRM Institute Network",  asn:"AS45916",risk:"high"},
+  "win-finance-pc":     {ip:"192.168.10.88",  country:"India",        cc:"IN",flag:"🇮🇳",city:"Mumbai",     region:"Maharashtra", lat:"19.0760",lon:"72.8777",  isp:"Jio Fiber",              asn:"AS55836",risk:"medium"},
+  "hr-workstation":     {ip:"192.168.10.14",  country:"India",        cc:"IN",flag:"🇮🇳",city:"Chennai",    region:"Tamil Nadu",  lat:"13.0827",lon:"80.2707",  isp:"Airtel Broadband",       asn:"AS24560",risk:"low"},
+  "wazuh-virtual-machine":{ip:"127.0.0.1",   country:"Local",        cc:"–", flag:"🖥",city:"localhost",   region:"Virtual",     lat:"—",       lon:"—",        isp:"Loopback",               asn:"—",      risk:"low"},
+};
+
+function getGeo(agentName) {
+  // Match by prefix of agent_name
+  for (const [key, geo] of Object.entries(FAKE_GEO)) {
+    if (agentName.toLowerCase().includes(key.toLowerCase()) || key.toLowerCase().includes(agentName.toLowerCase())) {
+      return geo;
+    }
+  }
+  // fallback
+  return {ip:`10.0.0.${Math.floor(Math.random()*254)+1}`,country:"Unknown",cc:"?",flag:"🌐",city:"Unknown",region:"—",lat:"—",lon:"—",isp:"Unknown ISP",asn:"—",risk:"low"};
+}
+
+// ═══════════════════════════════════════
+//  STATE + CONFIG
+// ═══════════════════════════════════════
+const RJSON='risk_scores.json', POLL=60000;
+const TC={CRITICAL:'var(--crit)',HIGH:'var(--high)',MEDIUM:'var(--med)',LOW:'var(--low)'};
+const MWGT={'Exfiltration':10,'Impact':9,'Command and Control':8,'Lateral Movement':8,'Privilege Escalation':7,'Defense Evasion':6,'Credential Access':6,'Persistence':5,'Execution':5,'Discovery':4,'Collection':4,'Initial Access':3,'Reconnaissance':2};
+const BGM={CRITICAL:'rgba(255,45,85,.65)',HIGH:'rgba(255,140,0,.65)',MEDIUM:'rgba(255,214,10,.65)',LOW:'rgba(48,209,88,.65)'};
+
+let all=[],raw=null,af='ALL',sortF='score',dnut=null,bch=null,cd=0;
+
+// ═══════════════════════════════════════
+//  FETCH
+// ═══════════════════════════════════════
+async function fetchData(){
+  try{
+    const r=await fetch(`${RJSON}?_=${Date.now()}`);
+    if(!r.ok) throw new Error(`HTTP ${r.status}`);
+    raw=await r.json();
+    const eps=raw.endpoints||raw.data||(Array.isArray(raw)?raw:[]);
+    all=eps.map((e,i)=>({
+      rank:i+1,
+      endpoint:e.endpoint||e.agent_name||`EP-${i}`,
+      agent_name:e.agent_name||e.endpoint||'',
+      service:e.service||'',
+      score:parseFloat(e.score||0),
+      tier:(e.tier||'LOW').toUpperCase(),
+      badge:e.badge||'',
+      alert_count:parseInt(e.alert_count||0),
+      base:parseFloat(e.base_score||0),
+      comp:parseFloat(e.compliance_impact||0),
+      mitre_imp:parseFloat(e.mitre_impact||0),
+      cats:e.category_counts||{},
+      comp_detail:e.compliance_detail||{},
+      mitre_tactics:e.mitre_tactics||[],
+      top_rules:e.top_rules||[],
+    }));
+    all.sort((a,b)=>b.score-a.score);
+    all.forEach((e,i)=>e.rank=i+1);
+    updKPIs();render();updCharts();updComp();updMitre();buildTL();
+    document.getElementById('ts').textContent=new Date().toLocaleTimeString();
+    cd=POLL/1000;
+  }catch(e){
+    toast(`Cannot load ${RJSON}: ${e.message}`);
+    document.getElementById('eptb').innerHTML=`<tr class="sr"><td colspan="8">⚠ Cannot load ${RJSON} — run soc_parser_scorer.py then: python3 -m http.server 8080</td></tr>`;
+  }
+}
+
+function updKPIs(){
+  document.getElementById('k0').textContent=all.length;
+  ['CRITICAL','HIGH','MEDIUM','LOW'].forEach((t,i)=>{
+    document.getElementById(`k${i+1}`).textContent=all.filter(e=>e.tier===t).length;
+  });
+}
+
+function sf(btn){
+  document.querySelectorAll('.flt').forEach(b=>b.className='flt');
+  const cls={ALL:'fa',CRITICAL:'fc2',HIGH:'fh',MEDIUM:'fme',LOW:'fl'};
+  btn.classList.add(cls[btn.dataset.t]);
+  af=btn.dataset.t; render();
+}
+
+function filtered(){
+  const q=(document.getElementById('srch').value||'').toLowerCase();
+  return all.filter(e=>(af==='ALL'||e.tier===af)&&(!q||e.endpoint.toLowerCase().includes(q)))
+    .sort((a,b)=>{
+      if(sortF==='score')       return b.score-a.score;
+      if(sortF==='alert_count') return b.alert_count-a.alert_count;
+      if(sortF==='endpoint')    return a.endpoint.localeCompare(b.endpoint);
+      if(sortF==='base')        return b.base-a.base;
+      return 0;
+    });
+}
+
+function render(){
+  const data=filtered();
+  document.getElementById('epc').textContent=`${data.length} endpoint${data.length!==1?'s':''}`;
+  if(!data.length){document.getElementById('eptb').innerHTML='<tr class="sr"><td colspan="8">No endpoints match filter.</td></tr>';return;}
+  const mx=Math.max(...data.map(e=>e.score),1);
+  const rows=data.map(ep=>{
+    const pct=Math.min((ep.score/mx)*100,100).toFixed(1);
+    const tc=TC[ep.tier]||'var(--text)';
+    const cp=Object.entries(ep.comp_detail||{}).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k])=>`<span class="cpl">${k}</span>`).join('');
+    const mp=(ep.mitre_tactics||[]).slice(0,2).map(t=>`<span class="mpl">${t}</span>`).join('');
+    const parts=`<div style="font-family:var(--mono);font-size:.52rem;color:var(--text3)">${ep.base.toFixed(1)} / ${ep.comp.toFixed(1)} / ${ep.mitre_imp.toFixed(1)}</div>`;
+    return `<tr onclick="openModal(${ep.rank-1})">
+      <td><span class="rn">${ep.rank}</span></td>
+      <td><div class="en">${esc(ep.endpoint)}</div><div class="esub">${esc(ep.agent_name)} · ${esc(ep.service)}</div></td>
+      <td><div class="sw"><span class="sn" style="color:${tc}">${ep.score.toFixed(1)}</span><div class="str"><div class="sf sf${ep.tier[0]}" style="width:${pct}%"></div></div></div></td>
+      <td><span class="tbdg t${ep.tier[0]}"><span class="tdot"></span>${ep.tier}</span></td>
+      <td style="font-family:var(--mono);font-size:.66rem">${ep.alert_count}</td>
+      <td>${parts}</td>
+      <td><div class="cpls">${cp||'<span style="font-family:var(--mono);font-size:.46rem;color:var(--text3)">none</span>'}</div></td>
+      <td><button class="ab" onclick="event.stopPropagation();openModal(${ep.rank-1})">INSPECT →</button></td>
+    </tr>`;
+  }).join('');
+  document.getElementById('eptb').innerHTML=rows;
+}
+
+// ═══════════════════════════════════════
+//  CHARTS
+// ═══════════════════════════════════════
+const CO={plugins:{legend:{labels:{color:'#3d4f63',font:{family:'Space Mono',size:9},padding:10}},tooltip:{backgroundColor:'#080e17',borderColor:'#101a28',borderWidth:1,titleColor:'#e4eaf3',bodyColor:'#7d8ea3',titleFont:{family:'Space Mono',size:9},bodyFont:{family:'Space Mono',size:9}}}};
+
+function updCharts(){
+  const cnt={CRITICAL:0,HIGH:0,MEDIUM:0,LOW:0};
+  all.forEach(e=>cnt[e.tier]++);
+  const dc=document.getElementById('dnut').getContext('2d');
+  if(dnut)dnut.destroy();
+  dnut=new Chart(dc,{type:'doughnut',data:{labels:['Critical','High','Medium','Low'],datasets:[{data:[cnt.CRITICAL,cnt.HIGH,cnt.MEDIUM,cnt.LOW],backgroundColor:['rgba(255,45,85,.72)','rgba(255,140,0,.72)','rgba(255,214,10,.72)','rgba(48,209,88,.72)'],borderColor:['#ff2d55','#ff8c00','#ffd60a','#30d158'],borderWidth:2,hoverOffset:5}]},options:{...CO,responsive:true,maintainAspectRatio:true,cutout:'70%'}});
+  const top=all.slice(0,10);
+  const bc=document.getElementById('bch').getContext('2d');
+  if(bch)bch.destroy();
+  bch=new Chart(bc,{type:'bar',data:{labels:top.map(e=>e.endpoint.length>16?e.endpoint.slice(0,15)+'…':e.endpoint),datasets:[{data:top.map(e=>e.score),backgroundColor:top.map(e=>BGM[e.tier]||'rgba(148,163,184,.6)'),borderRadius:3,borderSkipped:false}]},options:{...CO,responsive:true,maintainAspectRatio:true,indexAxis:'y',plugins:{...CO.plugins,legend:{display:false}},scales:{x:{ticks:{color:'#3d4f63',font:{family:'Space Mono',size:8}},grid:{color:'rgba(255,255,255,.04)'}},y:{ticks:{color:'#7d8ea3',font:{family:'Space Mono',size:8}},grid:{display:false}}}}});
+}
+
+function updComp(){
+  const tot={};
+  all.forEach(e=>Object.entries(e.comp_detail||{}).forEach(([k,v])=>{tot[k]=(tot[k]||0)+v;}));
+  const s=Object.entries(tot).sort((a,b)=>b[1]-a[1]);
+  const mx=s.length?s[0][1]:1;
+  document.getElementById('cmat').innerHTML=s.length?s.map(([k,v])=>`<div class="cr"><span class="cf">${k}</span><div class="ct"><div class="cv_" style="width:${(v/mx*100).toFixed(0)}%"></div></div><span class="cv">${v.toFixed(1)}</span></div>`).join(''):'<div style="font-family:var(--mono);font-size:.58rem;color:var(--text3)">No compliance data</div>';
+}
+
+function updMitre(){
+  const tot={};
+  all.forEach(e=>(e.mitre_tactics||[]).forEach(t=>{tot[t]=(tot[t]||0)+1;}));
+  const s=Object.entries(tot).sort((a,b)=>(MWGT[b[0]]||0)-(MWGT[a[0]]||0));
+  document.getElementById('mlit').innerHTML=s.length?s.slice(0,8).map(([t,c])=>`<div class="mr"><span class="mn">${t}</span><span class="mw">w=${MWGT[t]||'?'}</span><span class="mc">${c}</span></div>`).join(''):'<div style="font-family:var(--mono);font-size:.58rem;color:var(--text3)">No MITRE data</div>';
+}
+
+function buildTL(){
+  if(!raw?.endpoints?.length)return;
+  const wrap=document.getElementById('tstrip'),trk=document.getElementById('ttrk');
+  wrap.style.display='';
+  trk.querySelectorAll('.tevt').forEach(e=>e.remove());
+  const cm={CRITICAL:'#ff2d55',HIGH:'#ff8c00',MEDIUM:'#ffd60a',LOW:'#30d158'};
+  raw.endpoints.forEach(ep=>{
+    (ep.top_rules||[]).forEach(r=>{
+      const el=document.createElement('div');el.className='tevt';
+      el.style.left=`${(Math.random()*90+4).toFixed(1)}%`;
+      el.title=`${ep.endpoint}: ${(r.description||'').slice(0,45)} (${(r.total_score||0).toFixed(2)})`;
+      const col=cm[ep.tier]||'#7d8ea3';const sz=Math.min(6+(r.total_score||1)*0.18,13);
+      el.innerHTML=`<div class="td_" style="width:${sz}px;height:${sz}px;background:${col};box-shadow:0 0 4px ${col}55"></div><div class="tln"></div>`;
+      trk.appendChild(el);
+    });
+  });
+}
+
+// ═══════════════════════════════════════
+//  MODAL
+// ═══════════════════════════════════════
+function openModal(idx){
+  const ep=all[idx]; if(!ep)return;
+  const geo=getGeo(ep.agent_name||ep.endpoint);
+  document.getElementById('ov').classList.add('open');
+  document.body.style.overflow='hidden';
+  const tc=TC[ep.tier]||'var(--text)';
+  document.getElementById('mid').textContent=`${ep.agent_name} :: ${ep.service}`;
+  document.getElementById('mep').innerHTML=`<span style="color:${tc}">${esc(ep.endpoint)}</span>`;
+  document.getElementById('mmt').innerHTML=`
+    <span class="tbdg t${ep.tier[0]}"><span class="tdot"></span>${ep.tier}</span>
+    <span style="font-family:var(--mono);font-size:.58rem;color:var(--text3)">Score: <span style="color:${tc};font-weight:700">${ep.score.toFixed(2)}</span></span>
+    <span style="font-family:var(--mono);font-size:.58rem;color:var(--text3)">${ep.alert_count} alerts</span>`;
+
+  document.getElementById('mbody').innerHTML=buildModal(ep, geo);
+}
+
+function buildModal(ep, geo){
+  const tc=TC[ep.tier]||'var(--text)';
+  const maxPart=Math.max(ep.base,ep.comp,ep.mitre_imp,1);
+
+  // ── Overview ──
+  const tC=ep.tier==='CRITICAL'?'cr':ep.tier==='HIGH'?'wa':ep.tier==='MEDIUM'?'me':'ok';
+  const topCat=Object.entries(ep.cats||{}).sort((a,b)=>b[1]-a[1])[0];
+  const overHtml=ir('Hostname',ep.agent_name,'hi')+ir('Service',ep.service)+
+    ir('Threat Score',ep.score.toFixed(2),tC)+ir('Risk Tier',ep.tier,tC)+
+    ir('Alert Count',ep.alert_count)+
+    ir('Top Category',topCat?`${topCat[0]} (${topCat[1]})`:'—')+
+    ir('MITRE Tactics',ep.mitre_tactics?.length?ep.mitre_tactics.join(', '):'None');
+
+  // ── Score decomposition ──
+  const decompHtml=`
+    <div class="decomp-bar">
+      <div class="db-row"><span class="db-lbl" style="color:var(--ac2)">Base Score</span><div class="db-trk"><div class="db-fill" style="width:${(ep.base/maxPart*100).toFixed(0)}%;background:var(--ac2)"></div></div><span class="db-val" style="color:var(--ac2)">${ep.base.toFixed(2)}</span></div>
+      <div class="db-row"><span class="db-lbl" style="color:var(--ac3)">Compliance +</span><div class="db-trk"><div class="db-fill" style="width:${(ep.comp/maxPart*100).toFixed(0)}%;background:var(--ac3)"></div></div><span class="db-val" style="color:var(--ac3)">${ep.comp.toFixed(2)}</span></div>
+      <div class="db-row"><span class="db-lbl" style="color:var(--low)">MITRE +</span><div class="db-trk"><div class="db-fill" style="width:${(ep.mitre_imp/maxPart*100).toFixed(0)}%;background:var(--low)"></div></div><span class="db-val" style="color:var(--low)">${ep.mitre_imp.toFixed(1)}</span></div>
+    </div>
+    <div style="font-family:var(--mono);font-size:.58rem;color:var(--text3);margin-top:.5rem;padding:.35rem;background:var(--bg0);border-radius:3px;border:1px solid var(--line)">
+      T(E) = ${ep.base.toFixed(2)} + ${ep.comp.toFixed(2)} + ${ep.mitre_imp.toFixed(1)} = <span style="color:${TC[ep.tier]||'var(--text)'};font-weight:700">${ep.score.toFixed(2)}</span>
+    </div>`;
+
+  // ── Geo IP ──
+  const riskBadge=`<span class="risk-badge rb-${geo.risk}">${geo.risk.toUpperCase()} RISK HOST</span>`;
+  const geoHtml=ir('IP Address',geo.ip,'hi')+ir('Country',`${geo.flag} ${geo.country}`)+
+    ir('City',geo.city)+ir('Region',geo.region)+ir('ISP / Org',geo.isp)+ir('ASN',geo.asn)+
+    ir('Coordinates',geo.lat!=='—'?`${geo.lat}°N, ${geo.lon}°E`:'Loopback')+
+    `<div class="map-box">
+      <span class="geo-flag">${geo.flag}</span>
+      <span class="map-coords">${geo.lat!=='—'?`${geo.lat}, ${geo.lon}`:'127.0.0.1 · Loopback'}</span>
+      <span class="map-city">${geo.city}, ${geo.country}</span>
+      ${riskBadge}
+    </div>`;
+
+  // ── Browser metadata ──
+  const ua=navigator.userAgent;
+  const det=p=>{for(const[r,v]of p)if(r.test(ua))return v;return 'Unknown'};
+  const brwHtml=ir('Browser',det([[/Edg\//,'Edge'],[/OPR\//,'Opera'],[/Chrome\//,'Chrome'],[/Firefox\//,'Firefox'],[/Safari\//,'Safari']]))+
+    ir('OS',det([[/Windows NT 10/,'Windows 10/11'],[/Windows NT/,'Windows'],[/Mac OS X/,'macOS'],[/Linux/,'Linux'],[/Android/,'Android'],[/iPhone|iPad/,'iOS']]))+
+    ir('Platform',navigator.platform||'—')+ir('Language',navigator.language||'—')+
+    ir('Timezone',Intl.DateTimeFormat().resolvedOptions().timeZone||'—')+
+    ir('Screen',`${screen.width}×${screen.height}`)+ir('Depth',`${screen.colorDepth}-bit`)+
+    ir('Online',navigator.onLine?'Yes':'No');
+
+  // ── Compliance ──
+  const cEnt=Object.entries(ep.comp_detail||{}).sort((a,b)=>b[1]-a[1]);
+  const compHtml=cEnt.length?cEnt.map(([k,v])=>{
+    const p=Math.min(v/15*100,100).toFixed(0);
+    return `<div style="display:flex;align-items:center;gap:.5rem;padding:.23rem 0;border-bottom:1px solid var(--line)">
+      <span style="font-family:var(--mono);font-size:.55rem;color:var(--text2);width:82px;flex-shrink:0">${k}</span>
+      <div style="flex:1;height:4px;background:var(--line2);border-radius:2px;overflow:hidden"><div style="height:100%;width:${p}%;background:linear-gradient(90deg,var(--ac3),var(--ac));border-radius:2px"></div></div>
+      <span style="font-family:var(--mono);font-size:.54rem;color:var(--ac3);min-width:28px;text-align:right">+${v.toFixed(1)}</span>
+    </div>`;
+  }).join(''):ir('Status','No compliance violations detected','ok');
+
+  // ── Rules ──
+  const rulesHtml=ep.top_rules?.length?`<div class="rlst">${ep.top_rules.map(r=>{
+    const l=r.level||0;
+    const bg=l>=12?'var(--crit-bg)':l>=8?'var(--high-bg)':l>=5?'rgba(255,214,10,.06)':'var(--low-bg)';
+    const col=l>=12?'var(--crit)':l>=8?'var(--high)':l>=5?'var(--med)':'var(--low)';
+    return `<div class="ri">
+      <span class="rlv" style="background:${bg};color:${col};border:1px solid ${col}40">L${l}</span>
+      <span class="rid">R:${r.rule_id}</span>
+      <span class="rds" title="${esc(r.description||'')}">${esc((r.description||'').slice(0,52))}${(r.description||'').length>52?'…':''}</span>
+      <span class="rcn">×${r.count}</span>
+      <span class="rsc">${(r.total_score||0).toFixed(2)}pts</span>
+    </div>`;
+  }).join('')}</div>`:'<span style="font-family:var(--mono);font-size:.6rem;color:var(--text3)">No rule data</span>';
+
+  // ── MITRE ──
+  const mitreHtml=ep.mitre_tactics?.length?ep.mitre_tactics.map(t=>`
+    <div style="display:flex;align-items:center;gap:.55rem;padding:.26rem 0;border-bottom:1px solid var(--line)">
+      <span style="font-family:var(--body);font-size:.63rem;color:var(--text);flex:1">${t}</span>
+      <span style="font-family:var(--mono);font-size:.5rem;padding:.1rem .28rem;background:rgba(10,132,255,.07);color:var(--ac);border:1px solid rgba(10,132,255,.2);border-radius:2px">w=${MWGT[t]||'?'}</span>
+    </div>`).join(''):'<span style="font-family:var(--mono);font-size:.6rem;color:var(--text3)">No MITRE tactics in alerts</span>';
+
+  return `
+    <div class="mg" style="margin-bottom:.8rem">
+      ${ic('Endpoint Overview',overHtml)}
+      ${ic('Score Decomposition',decompHtml)}
+    </div>
+    <div class="mg" style="margin-bottom:.8rem">
+      ${ic('IP / Geolocation (Simulated)',geoHtml)}
+      ${ic('Browser Metadata (Analyst)',brwHtml)}
+    </div>
+    <div class="mg" style="margin-bottom:.8rem">
+      ${ic('Compliance Framework Impact',compHtml)}
+      ${ic('MITRE ATT&CK Tactics',mitreHtml)}
+    </div>
+    ${ic('Top Contributing Rules',rulesHtml,'full')}
+  `;
+}
+
+function ic(t,rows,extra=''){return `<div class="ic${extra?' '+extra:''}""><div class="ich">${t}</div>${rows}</div>`;}
+function ir(k,v,c=''){return `<div class="ir"><span class="ik">${esc(String(k))}</span><span class="iv ${c}">${esc(String(v))}</span></div>`;}
+
+function closeModal(){document.getElementById('ov').classList.remove('open');document.body.style.overflow='';}
+function clov(e){if(e.target===document.getElementById('ov'))closeModal();}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();});
+
+function exportJSON(){
+  if(!raw){toast('No data loaded yet');return;}
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(raw,null,2)],{type:'application/json'}));
+  a.download=`soc_export_${new Date().toISOString().slice(0,19).replace(/:/g,'-')}.json`;
+  a.click();
+}
+
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),4000);}
+
+setInterval(()=>{cd--;if(cd<=0){cd=POLL/1000;fetchData();}document.getElementById('tnx').textContent=`${cd}s`;},1000);
+fetchData();
+</script>
+</body>
+</html>
